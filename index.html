@@ -2,10 +2,11 @@
 <html lang="en-AU">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Cashflow">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e0e0e" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Cashflow</title>
@@ -20,8 +21,9 @@
    LAYOUT one-screen app: month bar on top, scrolling page, tab bar and add button at the bottom; phone first */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e0e0e);--ink:light-dark(#111111,#f2f2f2);--mut:light-dark(#6b6b6b,#9b9b9b);--line:light-dark(#e7e7e7,#262626);--card:light-dark(#f4f4f4,#181818);--red:light-dark(#e4002b,#ff5468);--grn:light-dark(#0a7a43,#4cc38a);--amb:light-dark(#b25e00,#f0a347)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-html,body{height:100%;margin:0}
+*{box-sizing:border-box;min-width:0;touch-action:manipulation}
+html,body{height:100%;margin:0;overscroll-behavior:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+button,.nav,.top{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -29,7 +31,7 @@ button{cursor:pointer}
 .top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(env(safe-area-inset-top,0px) + 10px) max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));border-bottom:3px solid var(--ink)}
 .brand{font-weight:800;font-stretch:112%;font-size:20px;letter-spacing:-.02em}
 .mon{display:flex;align-items:center;gap:2px}
-.mon b{font-weight:600;min-width:7.5em;text-align:center;white-space:nowrap}
+.mon .ml{font-weight:600;min-width:7.5em;text-align:center;white-space:nowrap;border:0;background:none;padding:8px 4px;min-height:44px;border-radius:10px}
 .ib{width:44px;height:44px;border:0;background:none;border-radius:10px;font-size:20px;display:grid;place-items:center}
 .ib:hover,.ib:focus-visible{background:var(--card)}
 main{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px max(16px,env(safe-area-inset-right,0px)) 120px max(16px,env(safe-area-inset-left,0px))}
@@ -107,7 +109,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
     <span class="brand">Cashflow</span>
     <div class="mon">
       <button class="ib" data-act="prev" aria-label="Previous month">‹</button>
-      <b id="mlabel" data-act="today">Month</b>
+      <button class="ml" id="mlabel" data-act="today" aria-label="Go to this month">Month</button>
       <button class="ib" data-act="next" aria-label="Next month">›</button>
     </div>
   </header>
@@ -151,7 +153,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 // ---------- State and storage (this device only) ----------
 const KEY='cashflow.v1';
 const blank=()=>({v:1,sample:false,cats:[],entries:[],open:{},budgets:[],rules:{},rec:[],thr:[50,75,90,100],lastBackup:null});
-let st;try{st=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){st=null}
+let st;try{st=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){st=null;try{const raw=localStorage.getItem(KEY);if(raw)localStorage.setItem(KEY+'.unreadable-'+Date.now(),raw)}catch(e2){}}
 let storageOK=true;
 if(!st){st=START_WITH_SAMPLE?Object.assign(blank(),JSON.parse(JSON.stringify(SAMPLE)),{sample:true}):Object.assign(blank(),{cats:JSON.parse(JSON.stringify(SAMPLE.cats))})}
 st.rec=st.rec||[];
@@ -238,7 +240,7 @@ function alerts(L,s){
   for(const x of budgetLines(L,month)){const p=x.spent*100/(x.lim||1);if(x.spent>x.lim)out.push(['bad',`${x.c.name} is over budget by ${money(x.spent-x.lim)}`]);else{const t=[...st.thr].sort((a,b)=>b-a).find(t=>p>=t);if(t)out.push(['',`${x.c.name} has used ${Math.floor(p)}% of its ${money(x.lim)} limit`])}}
   const od=st.rec.filter(r=>!r.auto&&r.next<today).length;if(od)out.push(['',`${od} planned payment${od>1?'s are':' is'} overdue: record or skip below`]);
   const unc=s.es.filter(e=>!e.cat).length;if(unc)out.push(['',`${unc} uncategorised entr${unc>1?'ies':'y'}`]);
-  const seen={};let dup=0;for(const e of s.es){const k=e.d+e.k+e.c+norm(e.p);if(seen[k])dup++;seen[k]=1}if(dup)out.push(['info',`${dup} possible duplicate${dup>1?'s':''}: same date, amount and payee`]);
+  const seen={};let dup=0;for(const e of s.es){const k=[e.d,e.k,e.c,norm(e.p)].join('|');if(seen[k])dup++;seen[k]=1}if(dup)out.push(['info',`${dup} possible duplicate${dup>1?'s':''}: same date, amount and payee`]);
   const base=[1,2,3].map(n=>addM(month,-n));if(base.every(m=>(L.by[m]||[]).length)){for(const [id,c] of Object.entries(s.spent)){if(id==='carried')continue;const avg=Math.round(base.reduce((a,m)=>a+(L.summary(m).spent[id]||0),0)/3);if(avg>0&&c*100>=avg*150&&c-avg>=5000)out.push(['info',`${catName(id)} is ${money(c)} against a 3-month average of ${money(avg)}`])}}
   if(st.entries.length&&!st.sample){const days=st.lastBackup?Math.floor((Date.now()-st.lastBackup)/864e5):null;if(days===null||days>=30)out.push(['info',days===null?'No backup yet. Settings → Back up now.':`Last backup ${days} days ago`])}
   return out.length?out.map(([c,t])=>`<div class="alert ${c}">${esc(t)}</div>`).join(''):'';
@@ -263,7 +265,7 @@ function tx(L){
 function bud(L){
   const s=L.summary(month),lines=budgetLines(L,month);
   return `<p class="note">A limit applies from the month you set it until you change it; earlier months keep their own figures. Tap a category to set its limit for ${mName(month)} onwards.</p>`+
-  st.cats.filter(c=>c.kind==='e').map(c=>{const lim=limitFor(c.id,month),sp=s.spent[c.id]||0;const p=lim?sp*100/lim:0;
+  st.cats.filter(c=>c.kind==='e').map(c=>{const lim=limitFor(c.id,month),sp=s.spent[c.id]||0;const p=lim?sp*100/lim:(lim===0&&sp>0?100:0);
     return `<button class="row" data-bud="${c.id}" style="display:block"><div style="display:flex;justify-content:space-between;gap:12px"><span><span class="dot" style="display:inline-block;background:${c.color};margin-right:8px"></span>${esc(c.name)}</span><span class="amt ${lim!=null&&sp>lim?'neg':''}">${lim==null?money(sp)+' spent':sp>lim?money(sp-lim)+' over':money(lim-sp)+' left'}</span></div>${lim!=null?`<div class="bar"><i class="${sp>lim?'over':p>=90?'warn':''}" style="width:${Math.min(100,p)}%"></i></div><div class="s note">${money(sp)} of ${money(lim)} · ${Math.round(p)}%</div>`:'<div class="s note">No limit · tap to set</div>'}</button>`}).join('')+
   (lines.length?`<p class="note">Total: ${money(lines.reduce((a,x)=>a+x.spent,0))} spent of ${money(lines.reduce((a,x)=>a+x.lim,0))} budgeted.</p>`:'');
 }
@@ -414,15 +416,16 @@ function importCSV(text){const rows=parseCSV(text);if(!rows.length)throw new Err
   if(cD<0||!((cT>=0&&cA>=0)||cI>=0||cE>=0))throw new Error('Needs Date, and Type + Amount or Income / Expense columns.');
   const out={entries:[],open:{},cats:[],errors:[]};
   rows.slice(1).forEach((r,i)=>{const v=c=>c>=0?(r[c]||'').trim().replace(/^'(?=[=+@-])/,''):'';const dm=v(cD).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/)||null;const iso=v(cD).match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    const d=dm?dm[3]+'-'+pad(dm[2])+'-'+pad(dm[1]):iso?v(cD):null;if(!d){out.errors.push('Row '+(i+2)+': date');return}
+    let d=dm?dm[3]+'-'+pad(dm[2])+'-'+pad(dm[1]):iso?v(cD):null;if(d){const y=+d.slice(0,4),mo=+d.slice(5,7),dd=+d.slice(8,10);if(mo<1||mo>12||dd<1||dd>dim(y,mo))d=null}if(!d){out.errors.push('Row '+(i+2)+': date');return}
     let k,c;if(cT>=0&&cA>=0){k=v(cT).toLowerCase().startsWith('inc')?'i':v(cT).toLowerCase().startsWith('exp')?'e':null;c=parseMoney(v(cA))}else{const a=parseMoney(v(cI)||'0'),b=parseMoney(v(cE)||'0');if(a>0&&!(b>0)){k='i';c=a}else if(b>0&&!(a>0)){k='e';c=b}}
     if(!k||!(c>0)){out.errors.push('Row '+(i+2)+': type or amount');return}
     const cat=v(cC),p=v(cP);if(cat==='Carried over'||p==='Carried from previous month'){out.open[mk(d)]=k==='i'?c:-c;return}
     out.entries.push({d,seq:i+2,k,c,p,catName:cat,n:v(cN)})});return out}
 function applyImport(x){const before=snapshot();if(st.sample){Object.assign(st,blank())}
+  const dk=e=>[e.d,e.k,e.c,norm(e.p)].join('|');const have={};for(const o of st.entries)have[dk(o)]=(have[dk(o)]||0)+1;let added=0,skipped=0;
   for(const e of x.entries){let cat=null;if(e.catName){let c=st.cats.find(c=>norm(c.name)===norm(e.catName));if(!c){c={id:uid(),name:e.catName,kind:e.k,color:'#5a6b85'};st.cats.push(c)}cat=c.id}
-    if(st.entries.some(o=>o.d===e.d&&o.k===e.k&&o.c===e.c&&norm(o.p)===norm(e.p)))continue;st.entries.push({id:uid(),d:e.d,seq:e.seq,k:e.k,c:e.c,p:e.p,cat,n:e.n})}
-  for(const [m,c] of Object.entries(x.open))if(!(m in st.open))st.open[m]=c;save();render();toast('Imported '+x.entries.length+' rows',()=>restoreFrom(before))}
+    if(have[dk(e)]>0){have[dk(e)]--;skipped++;continue}st.entries.push({id:uid(),d:e.d,seq:e.seq,k:e.k,c:e.c,p:e.p,cat,n:e.n});added++}
+  for(const [m,c] of Object.entries(x.open))if(!(m in st.open))st.open[m]=c;save();render();toast('Imported '+added+' entr'+(added===1?'y':'ies')+(skipped?' · '+skipped+' already in the app':''),()=>restoreFrom(before))}
 $('file').addEventListener('change',async ev=>{const f=ev.target.files[0];ev.target.value='';if(!f)return;const text=await f.text();
   try{if(/\.json$/i.test(f.name)||text.trim().startsWith('{')){const b=JSON.parse(text);if(b.format!=='cashflow-web-backup'||!b.data||!Array.isArray(b.data.entries))throw new Error('Not a Cashflow backup.');
       openSheet(`<div class="ph"><b>Restore backup?</b><button class="ib" data-act="close" aria-label="Close">×</button></div><p>Backup from ${new Date(b.exportedAt).toLocaleString('en-AU')}: ${b.data.entries.length} entries, ${b.data.cats.length} categories. This replaces everything now in the app (${st.entries.length} entries).</p><p><button class="btn dang full" id="dorestore">Replace with backup</button></p>`);
@@ -473,8 +476,9 @@ document.addEventListener('click',async ev=>{
   else if(a==='copy'){try{await navigator.clipboard.writeText(backupText());st.lastBackup=Date.now();save();render();toast('Backup copied. Paste it into a note or file.')}catch(e){toast('Copy was blocked in this view.')}}
   else if(a==='restore')$('file').click();
   else if(a==='erase'){openSheet(`<div class="ph"><b>Erase all data?</b><button class="ib" data-act="close" aria-label="Close">×</button></div><p>Every entry, category, budget and rule on this device will be deleted. Back up first if you may need them.</p><p><button class="btn dang full" data-act="erase2">Erase everything</button></p>`)}
-  else if(a==='erase2'){const before=snapshot();st=blank();st.cats=JSON.parse(JSON.stringify(SAMPLE.cats));save();closeSheet();render();toast('Erased. Standard categories kept.',()=>restoreFrom(before))}
-  else if(a==='loadsample'){const before=snapshot();st=Object.assign(blank(),JSON.parse(JSON.stringify(SAMPLE)),{sample:true});save();render();toast('Sample data loaded',()=>restoreFrom(before))}
+  else if(a==='erase2'){const before=snapshot();try{localStorage.setItem(KEY+'.before-erase',before)}catch(e){}st=blank();st.cats=JSON.parse(JSON.stringify(SAMPLE.cats));save();closeSheet();render();toast('Erased. Standard categories kept.',()=>restoreFrom(before))}
+  else if(a==='loadsample'&&st.entries.length&&!st.sample){openSheet(`<div class="ph"><b>Replace your data with sample data?</b><button class="ib" data-act="close" aria-label="Close">×</button></div><p>Your ${st.entries.length} entries, budgets and settings will be replaced by the sample. Back up first if you may need them.</p><p><button class="btn dang full" data-act="loadsample2">Replace with sample data</button></p>`)}
+  else if(a==='loadsample'||a==='loadsample2'){const before=snapshot();try{if(!st.sample&&st.entries.length)localStorage.setItem(KEY+'.before-sample',before)}catch(e){}closeSheet();st=Object.assign(blank(),JSON.parse(JSON.stringify(SAMPLE)),{sample:true});save();render();toast('Sample data loaded',()=>restoreFrom(before))}
 });
 document.addEventListener('input',ev=>{
   if(ev.target.id==='q'){query=ev.target.value;const pos=ev.target.selectionStart;render();const q=$('q');q.focus();q.setSelectionRange(pos,pos)}
