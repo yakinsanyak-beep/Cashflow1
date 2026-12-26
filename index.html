@@ -61,6 +61,7 @@ button.row{width:100%;background:none;border:0;border-bottom:1px solid var(--lin
 .bar i{display:block;height:100%;background:var(--ink)}
 .bar i.over{background:var(--red)}.bar i.warn{background:var(--amb)}
 .cat{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.cat.tot{border-bottom:2px solid var(--ink);font-size:18px}
 .alert{display:flex;gap:10px;padding:10px 12px;background:var(--card);border-left:4px solid var(--amb);margin:8px 0;font-size:15px}
 .alert.bad{border-color:var(--red)}.alert.info{border-color:var(--mut)}
 .note{font-size:13px;color:var(--mut);margin:6px 0}
@@ -214,7 +215,7 @@ function home(L){
   const srcTxt=s.src==='manual'?'set manually':s.src==='carried'?'carried from '+mName(addM(month,-1)):'none set';
   const tot=s.inT+s.outT||1;
   const lines=budgetLines(L,month);const lim=lines.reduce((a,x)=>a+x.lim,0),sp=lines.reduce((a,x)=>a+x.spent,0);
-  const cats=Object.entries(s.spent).sort((a,b)=>b[1]-a[1]);const maxC=cats.length?cats[0][1]:1;
+  const cats=Object.entries(s.spent).sort((a,b)=>b[1]-a[1]);const maxC=cats.length?cats[0][1]:1;const totC=cats.reduce((a,x)=>a+x[1],0);
   const recent=st.entries.filter(e=>e.d<=today).sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:b.seq-a.seq).slice(0,5);
   const fresh=!st.entries.length&&!Object.keys(st.open).length;
   return (fresh?`<div class="alert info" style="display:block"><b>Start here</b><br>1. Set your opening balance (what you have now; negative if owed).<br>2. Tap + to record income and expenses.<br><span style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn pri" data-act="setopen">Set opening balance</button><button class="btn" data-act="loadsample">Try with sample data</button></span></div>`:'')+`<div class="lbl">${cur?'Balance today':month<mk(today)?'Closing balance':'Projected closing balance'}</div>
@@ -231,7 +232,7 @@ function home(L){
   <div class="note">${s.carOut?`Money out includes ${money(s.carOut)} carried over (owed) from last month. `:s.carIn?`Money in includes ${money(s.carIn)} carried over from last month. `:''}Savings rate = net ÷ money in.</div>
   ${alerts(L,s)}
   <h2>Budget</h2>${lines.length?`<div class="cat"><span>${lim-sp<0?'Over budget by':'Left to spend'}</span><b class="amt ${lim-sp<0?'neg':''}">${money(Math.abs(lim-sp))}</b><div class="bar" style="grid-column:1/-1"><i class="${sp>lim?'over':sp>=lim*.9?'warn':''}" style="width:${Math.min(100,sp*100/(lim||1))}%"></i></div><span class="note">${money(sp)} of ${money(lim)} across ${lines.length} categories</span></div>`:`<p class="note">No limits set for ${mName(month)}. <button class="btn" data-tab="bud">Set budgets</button></p>`}
-  <h2>Where the money goes</h2>${cats.length?cats.map(([id,c])=>`<div class="cat"><span><span class="dot" style="display:inline-block;background:${catColor(id)};margin-right:8px"></span>${esc(catName(id))}</span><b class="amt">${money(c)}</b><div class="bar" style="grid-column:1/-1"><i style="width:${c*100/maxC}%;background:${catColor(id)}"></i></div></div>`).join(''):'<p class="note">No spending this month.</p>'}
+  <h2>Where the money goes</h2>${cats.length?`<div class="cat tot"><b>Total spent</b><b class="amt neg">${money(totC)}</b><span class="note" style="grid-column:1/-1;margin:0">${cats.length} categor${cats.length===1?'y':'ies'}${s.carOut?' · includes '+money(s.carOut)+' carried over':''}</span></div>`:''}${cats.length?cats.map(([id,c])=>`<div class="cat"><span><span class="dot" style="display:inline-block;background:${catColor(id)};margin-right:8px"></span>${esc(catName(id))}</span><b class="amt">${money(c)} <span class="note">${pct(c,totC)}%</span></b><div class="bar" style="grid-column:1/-1"><i style="width:${c*100/maxC}%;background:${catColor(id)}"></i></div></div>`).join(''):'<p class="note">No spending this month.</p>'}
   <p><button class="btn" data-act="statement">Month statement</button></p>
   ${upcoming()}
   <h2>Recent</h2>${recent.map(rowHTML).join('')||'<p class="note">Nothing recorded yet. Tap + to add your first entry.</p>'}`;
@@ -290,7 +291,7 @@ function ins(L){
   <div class="fig" id="fig1"><svg></svg></div>
   <h2>Net cash flow by month</h2><div class="fig" id="fig2" style="height:160px"><svg></svg></div>
   <h2>${top?`${esc(catName(top[0]))} is the biggest cost: ${pct(top[1],tout)}% of spending`:'Spending by category'}</h2>
-  ${cs.map(([id,c])=>`<div class="cat"><span><span class="dot" style="display:inline-block;background:${catColor(id)};margin-right:8px"></span>${esc(catName(id))}</span><b class="amt">${money(c)} <span class="note">${pct(c,tout)}%</span></b><div class="bar" style="grid-column:1/-1"><i style="width:${c*100/(top?top[1]:1)}%;background:${catColor(id)}"></i></div></div>`).join('')||'<p class="note">No spending in this period.</p>'}
+  ${cs.length?`<div class="cat tot"><b>Total spent</b><b class="amt neg">${money(tout)}</b></div>`:''}${cs.map(([id,c])=>`<div class="cat"><span><span class="dot" style="display:inline-block;background:${catColor(id)};margin-right:8px"></span>${esc(catName(id))}</span><b class="amt">${money(c)} <span class="note">${pct(c,tout)}%</span></b><div class="bar" style="grid-column:1/-1"><i style="width:${c*100/(top?top[1]:1)}%;background:${catColor(id)}"></i></div></div>`).join('')||'<p class="note">No spending in this period.</p>'}
   <h2>Change from the ${ms.length===1?'previous month':'previous '+ms.length+' months'}</h2>
   ${ch.map(([id,d])=>`<div class="row"><span class="grow">${esc(catName(id))}</span><span class="amt ${d>0?'neg':'pos'}">${money(d,true)}</span></div>`).join('')||'<p class="note">No change, or no earlier data to compare.</p>'}
   <p class="note">Carried-over balances count as spending if owed, or income if in credit. Over several months, the first month's carry-over and any opening you set by hand are counted; carry-overs between months in the period are not, so nothing is counted twice.</p>`;
